@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Puvit & Wansao Adventure (Mobile Optimized)</title>
+    <style>
+        * {
+            padding: 0;
+            margin: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f7f7f7;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            /* ป้องกันการเลื่อนหน้าจอขึ้นลงบนมือถือ */
+            position: fixed;
+            width: 100%;
+        }
+        
+        /* 🕹️ กล่องเกม: ปรับให้ยืดหยุ่นเต็มหน้าจอมือถือ (Responsive) */
+        #gameBox {
+            width: 95%;
+            max-width: 800px;
+            height: 250px;
+            border-bottom: 3px solid #535353;
+            position: relative;
+            overflow: hidden;
+            background-color: #fff;
+            box-shadow: 0px 6px 20px rgba(0,0,0,0.08);
+            border-radius: 8px;
+        }
+        
+        /* 🦖 ตัวไดโนเสาร์ */
+        #dino {
+            width: 50px;       
+            height: 50px;
+            background-image: url('dino.png'); 
+            background-size: contain;         
+            background-repeat: no-repeat;     
+            background-position: bottom;      
+            position: absolute;
+            bottom: 0;
+            left: 40px; /* ขยับเข้ามาหน่อยให้เหมาะกับจอมือถือ */
+        }
+
+        /* แอนิเมชันกระโดด (ปรับเวลาให้ไวขึ้นเล็กน้อยเพื่อให้กดง่ายสะใจบนมือถือ) */
+        .jump {
+            animation: jumpAnimation 0.45s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+        @keyframes jumpAnimation {
+            0% { bottom: 0; }
+            50% { bottom: 130px; } 
+            100% { bottom: 0; }
+        }
+
+        /* 🌵 กระบองเพชร */
+        #cactus {
+            width: 25px;
+            height: 50px;
+            background-image: url('cactus.png'); 
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: bottom;
+            position: absolute;
+            bottom: 0;
+            left: 100%; /* ให้เริ่มที่ขอบขวาของกล่องเกมเสมอ */
+        }
+
+        /* แอนิเมชันกระบองเพชรวิ่ง */
+        .block-move {
+            animation: blockAnimation 1.6s infinite linear;
+        }
+        @keyframes blockAnimation {
+            0% { left: 100%; }
+            100% { left: -30px; }
+        }
+        
+        /* บอร์ดคะแนน */
+        #scoreBoard {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            font-size: 20px;
+            font-weight: bold;
+            color: #535353;
+            z-index: 10;
+        }
+
+        /* 🎬 หน้าจอ UI เมนู */
+        .game-overlay {
+            display: flex;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.9);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        .game-overlay h1 {
+            font-size: 24px;
+            color: #535353;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+        .game-overlay p {
+            font-size: 16px;
+            color: #666;
+        }
+        
+        #gameOverScreen h1 {
+            color: #d9534f;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gameBox">
+        <div id="scoreBoard">Score: <span id="score">0</span></div>
+        <div id="dino"></div>
+        <div id="cactus"></div>
+        
+        <div id="startScreen" class="game-overlay">
+            <h1>Puvit & Wansao Adventure</h1>
+            <p style="margin-top: 15px; font-weight: bold; color: #333;">แตะหน้าจอ หรือ กด Spacebar เพื่อเริ่มเกม</p>
+        </div>
+
+        <div id="gameOverScreen" class="game-overlay" style="display: none;">
+            <h1>คนใจดำล่อคุณเข้าให้เเล้ว</h1>
+            <p id="finalScore">คะแนนของคุณคือ: 0</p>
+            <p style="margin-top: 15px; font-weight: bold; color: #333;">แตะหน้าจอเพื่อเล่นใหม่อีกครั้ง</p>
+        </div>
+    </div>
+
+<script>
+    const dino = document.getElementById("dino");
+    const cactus = document.getElementById("cactus");
+    const scoreDisplay = document.getElementById("score");
+    const startScreen = document.getElementById("startScreen");
+    const gameOverScreen = document.getElementById("gameOverScreen");
+    const finalScore = document.getElementById("finalScore");
+    
+    let score = 0;
+    let isAlive = false;       
+    let gameStarted = false;   
+    let scoreCounter;
+    let checkCollision;
+
+    function startGame() {
+        score = 0;
+        isAlive = true;
+        gameStarted = true;
+        scoreDisplay.innerText = score;
+        
+        startScreen.style.display = "none";
+        gameOverScreen.style.display = "none";
+        
+        // บังคับรีเซ็ตตำแหน่งกระบองเพชรเพื่อให้เริ่มวิ่งพร้อมกันจริง ๆ
+        cactus.style.left = "100%";
+        // ใช้ setTimeout เล็กน้อยเพื่อให้เบราว์เซอร์รับรู้การเคลียร์สเตตัสเก่าก่อนแอนิเมชันเริ่ม
+        setTimeout(() => {
+            cactus.classList.add("block-move");
+        }, 10);
+        
+        clearInterval(scoreCounter);
+        clearInterval(checkCollision);
+
+        scoreCounter = setInterval(() => {
+            if (isAlive) {
+                score++;
+                scoreDisplay.innerText = score;
+            }
+        }, 100);
+
+        checkCollision = setInterval(function () {
+            // ใช้ getBoundingClientRect() เพื่อหาตำแหน่งพิกเซลจริงบนหน้าจอมือถือ ณ วินาทันั้น (แม่นยำกว่ามาก)
+            let dinoRect = dino.getBoundingClientRect();
+            let cactusRect = cactus.getBoundingClientRect();
+
+            // สูตรคำนวณการชนกันแบบกล่องชนกล่อง (AABB Collision) 
+            // ปรับลดกรอบลงมาเล็กน้อย (Padding) เพื่อไม่ให้ตายง่ายเกินไปหากภาพมีขอบโปร่งใสเยอะ
+            if (
+                dinoRect.right - 10 > cactusRect.left &&
+                dinoRect.left + 10 < cactusRect.right &&
+                dinoRect.bottom > cactusRect.top + 5
+            ) {
+                endGame();
+            }
+        }, 10);
+    }
+
+    function endGame() {
+        isAlive = false;
+        gameStarted = false;                    
+        cactus.classList.remove("block-move"); 
+        clearInterval(scoreCounter); 
+        clearInterval(checkCollision);
+        
+        finalScore.innerText = "คะแนนของคุณคือ: " + score;
+        gameOverScreen.style.display = "flex";
+    }
+
+    function jump() {
+        if (!dino.classList.contains("jump") && isAlive) {
+            dino.classList.add("jump");
+            
+            setTimeout(function () {
+                dino.classList.remove("jump");
+            }, 450); // แมตช์กับเวลาใน CSS แอนิเมชัน
+        }
+    }
+
+    function handleAction() {
+        if (gameStarted) {
+            jump();
+        } else {
+            startGame();
+        }
+    }
+
+    // 1. สำหรับ PC: กด Spacebar
+    document.addEventListener("keydown", function (event) {
+        if (event.code === "Space") {
+            event.preventDefault(); 
+            handleAction();
+        }
+    });
+
+    // 2. สำหรับมือถือ: แตะที่ส่วนไหนของหน้าจอก็ได้ (แก้ปัญหาแตะพลาด)
+    // เปลี่ยนจากจับแค่ #gameBox เป็นจับทั้งหน้าจอ (window) เพื่อความลื่นไหลในการกดบนมือถือ
+    window.addEventListener("touchstart", function (event) {
+        // ถ้ายุ่งกับปุ่มอื่นในอนาคต สามารถเช็ก target ได้ แต่ตอนนี้ให้แตะตรงไหนก็โดดได้เลย
+        event.preventDefault(); 
+        handleAction();
+    }, { passive: false });
+</script>
+
+</body>
+</html>
